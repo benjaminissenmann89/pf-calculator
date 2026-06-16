@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pump.fun Supply Calculator</title>
+    <link rel="preconnect" href="https://hermes.pyth.network" />
+    <style>
+      :root {
+        --bg: #0b0d10;
+        --panel: #14171c;
+        --panel-2: #1a1e25;
+        --border: #232934;
+        --text: #e6e8ec;
+        --muted: #8a93a3;
+        --accent: #34d399;
+        --accent-dim: #1f6b53;
+        --warn: #f59e0b;
+        --danger: #ef4444;
+        --row: #11141a;
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+      }
+
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 32px 20px 80px;
+      }
+
+      h1 {
+        margin: 0 0 4px;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 24px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        gap: 20px;
+      }
+      @media (max-width: 760px) {
+        .grid { grid-template-columns: 1fr; }
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .card h2 {
+        margin: 0 0 12px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .field {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--row);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin-bottom: 8px;
+      }
+      .field label {
+        color: var(--muted);
+        font-size: 12px;
+        min-width: 76px;
+      }
+      .field input {
+        flex: 1;
+        min-width: 0;
+        background: transparent;
+        border: 0;
+        outline: 0;
+        color: var(--text);
+        font: 600 15px/1 inherit;
+        text-align: right;
+      }
+      .field .suffix {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .field .suffix.usd {
+        color: var(--accent);
+        font-variant-numeric: tabular-nums;
+        min-width: 0;
+      }
+
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--row);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin-bottom: 6px;
+      }
+      .row .k { color: var(--muted); font-size: 12px; }
+      .row .v { font-weight: 600; font-size: 14px; }
+      .row .v.mono { font-variant-numeric: tabular-nums; }
+
+      .progress {
+        position: relative;
+        height: 4px;
+        background: #1a2028;
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      .progress > div {
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+        width: 0%;
+        transition: width 0.18s ease;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: var(--muted);
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 4px 8px;
+      }
+      .pill.curve { color: #93c5fd; border-color: #1e3a5f; background: #0e1a2b; }
+      .pill.migrated { color: var(--warn); border-color: #4a360e; background: #261a08; }
+
+      .btns { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+      .btn {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font: 500 12px/1 inherit;
+        cursor: pointer;
+        transition: background 0.12s, border-color 0.12s;
+      }
+      .btn:hover { background: #20252e; border-color: #303744; }
+      .btn.primary { color: #0b0d10; background: var(--accent); border-color: var(--accent); }
+      .btn.primary:hover { background: #2bbd87; border-color: #2bbd87; }
+      .btn.ghost { background: transparent; }
+
+      .price-status {
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      .price-status.ok { color: var(--accent); }
+      .price-status.err { color: var(--danger); }
+
+      details.note {
+        margin-top: 16px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 16px;
+      }
+      details.note summary {
+        cursor: pointer;
+        color: var(--muted);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 600;
+      }
+      details.note .body {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+        margin-top: 10px;
+      }
+      details.note code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        background: var(--row);
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 12px;
+        color: var(--text);
+      }
+
+      .chart-card { display: none; }
+      .chart-card.show { display: block; }
+      #chart { width: 100%; height: 320px; }
+
+      .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      input[type="range"] { width: 100%; accent-color: var(--accent); }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <div class="top">
+        <div>
+          <h1>pump.fun Supply Calculator</h1>
+          <div class="sub">Bonding curve up to ~85 SOL (exact) + post-migration AMM estimate up to 1000 SOL</div>
+        </div>
+        <div class="btns">
+          <button id="toggleChart" class="btn">Show chart</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <!-- LEFT: inputs + outputs -->
+        <div>
+          <div class="card">
+            <h2>Inputs</h2>
+
+            <div class="field">
+              <label for="solIn">Bundle</label>
+              <input id="solIn" type="number" min="0" max="10000" step="0.01" value="13" />
+              <span class="suffix">SOL</span>
+              <span id="solInUsd" class="suffix usd">($0)</span>
+            </div>
+
+            <input id="solRange" type="range" min="0" max="1000" step="0.5" value="13" />
+
+            <div class="field" style="margin-top: 10px">
+              <label for="solPrice">SOL Price</label>
+              <input id="solPrice" type="number" min="0" step="0.01" value="0" />
+              <span class="suffix">USD</span>
+            </div>
+
+            <div class="btns">
+              <button id="refreshPrice" class="btn primary">Refresh from Pyth</button>
+              <button id="usePyth" class="btn ghost">Auto</button>
+            </div>
+            <div id="priceStatus" class="price-status">Fetching live SOL price…</div>
+          </div>
+
+          <div class="card" style="margin-top: 12px">
+            <h2>Outputs</h2>
+
+            <div class="row">
+              <span class="k">Mode</span>
+              <span id="mode" class="pill curve">Bonding curve</span>
+            </div>
+            <div class="row">
+              <span class="k">Supply %</span>
+              <span id="supplyPct" class="v mono">0.00%</span>
+            </div>
+            <div class="row">
+              <span class="k">Market Cap (USD)</span>
+              <span id="mcUsd" class="v mono">$0</span>
+            </div>
+            <div class="row">
+              <span class="k">Tokens Received</span>
+              <span id="tokens" class="v mono">0</span>
+            </div>
+            <div class="row" style="flex-direction: column; align-items: stretch">
+              <div style="display: flex; justify-content: space-between">
+                <span class="k">Bonding Curve Progress</span>
+                <span id="progressPct" class="v mono">0.00%</span>
+              </div>
+              <div class="progress"><div id="progressBar"></div></div>
+            </div>
+            <div class="row">
+              <span class="k">Price after (per token)</span>
+              <span id="pricePerToken" class="v mono">$0</span>
+            </div>
+            <div class="row">
+              <span class="k">Avg cost per token</span>
+              <span id="avgCost" class="v mono">$0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: chart + notes -->
+        <div>
+          <div id="chartCard" class="card chart-card">
+            <h2>Tokens vs SOL Bundle</h2>
+            <canvas id="chart"></canvas>
+            <div class="sub" style="margin-top: 10px">
+              Solid line = bonding curve. Dashed line = post-migration AMM estimate.
+              Vertical marker = current input.
+            </div>
+          </div>
+
+          <details class="note">
+            <summary>How the math works</summary>
+            <div class="body">
+              <p>
+                <strong>Bonding curve (0 → ~85 SOL):</strong> Constant-product AMM
+                <code>x * y = k</code> with virtual reserves:
+              </p>
+              <ul>
+                <li>Virtual SOL reserves: <code>30</code></li>
+                <li>Virtual token reserves: <code>1,073,000,000</code></li>
+                <li><code>k = 32,190,000,000</code></li>
+                <li>Curve tokens available: <code>793,100,000</code></li>
+                <li>Trade fee: <code>1%</code></li>
+              </ul>
+              <p>For a bundle of <code>S</code> SOL:</p>
+              <ul>
+                <li><code>s = S × 0.99</code></li>
+                <li><code>tokens = 1,073,000,000 − (32,190,000,000 / (30 + s))</code></li>
+              </ul>
+              <p>
+                <strong>Post-migration (~85 → 1000 SOL):</strong> When the curve fills,
+                <code>206,900,000</code> tokens + the curve SOL migrate to a Raydium/PumpSwap-style
+                pool. Remaining SOL is then traded against that pool with a <code>0.30%</code> fee.
+                This portion is an <em>estimate</em> — real post-migration price moves with other
+                traders.
+              </p>
+              <p>
+                Sanity check vs your reference screenshots: 13 SOL → ~32.3% supply, 85 SOL → ~79%
+                supply / curve nearly complete. Matches.
+              </p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // ---------- constants ----------
+      const VIRTUAL_SOL = 30;
+      const VIRTUAL_TOKENS = 1_073_000_000;
+      const K = VIRTUAL_SOL * VIRTUAL_TOKENS; // 32,190,000,000
+      const CURVE_REAL_TOKENS = 793_100_000;
+      const TOTAL_SUPPLY = 1_000_000_000;
+      const MIGRATED_TOKENS = TOTAL_SUPPLY - CURVE_REAL_TOKENS; // 206,900,000
+      const CURVE_FEE = 0.01;
+      const POOL_FEE = 0.003;
+
+      // Real SOL needed (after fee) to fully drain curve tokens:
+      //   new_vt = VIRTUAL_TOKENS - CURVE_REAL_TOKENS = 279,900,000
+      //   new_vs = K / new_vt
+      //   s = new_vs - VIRTUAL_SOL
+      const CURVE_COMPLETE_SOL_REAL = K / (VIRTUAL_TOKENS - CURVE_REAL_TOKENS) - VIRTUAL_SOL;
+      // Gross SOL the user must send (before 1% fee) to fully complete:
+      const CURVE_COMPLETE_SOL_GROSS = CURVE_COMPLETE_SOL_REAL / (1 - CURVE_FEE);
+
+      // Post-migration pool seed (PumpSwap-style: curve SOL + held-back tokens, no migration fee)
+      const POOL_INIT_SOL = CURVE_COMPLETE_SOL_REAL;
+      const POOL_INIT_TOKENS = MIGRATED_TOKENS;
+      const POOL_K = POOL_INIT_SOL * POOL_INIT_TOKENS;
+
+      // SOL/USD Pyth price feed id (mainnet)
+      const PYTH_SOL_USD = "0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
+
+      // ---------- math ----------
+      function calculate(solGross) {
+        if (!isFinite(solGross) || solGross <= 0) {
+          return {
+            mode: "curve",
+            tokens: 0,
+            supplyPct: 0,
+            curveProgress: 0,
+            pricePerTokenSol: VIRTUAL_SOL / VIRTUAL_TOKENS,
+            curveComplete: false,
+          };
+        }
+
+        const solReal = solGross * (1 - CURVE_FEE);
+
+        if (solReal <= CURVE_COMPLETE_SOL_REAL) {
+          // Pure bonding curve
+          const newVs = VIRTUAL_SOL + solReal;
+          const newVt = K / newVs;
+          const tokens = VIRTUAL_TOKENS - newVt;
+          return {
+            mode: "curve",
+            tokens,
+            supplyPct: tokens / TOTAL_SUPPLY,
+            curveProgress: tokens / CURVE_REAL_TOKENS,
+            pricePerTokenSol: newVs / newVt,
+            curveComplete: false,
+          };
+        }
+
+        // Curve fully consumed → simulate post-migration pool
+        const tokensFromCurve = CURVE_REAL_TOKENS;
+        const solGrossUsedOnCurve = CURVE_COMPLETE_SOL_GROSS;
+        const solRemainingGross = solGross - solGrossUsedOnCurve;
+        const solRemainingReal = solRemainingGross * (1 - POOL_FEE);
+
+        const newPoolSol = POOL_INIT_SOL + solRemainingReal;
+        const newPoolTokens = POOL_K / newPoolSol;
+        let tokensFromPool = POOL_INIT_TOKENS - newPoolTokens;
+        if (tokensFromPool > POOL_INIT_TOKENS) tokensFromPool = POOL_INIT_TOKENS; // safety
+
+        const totalTokens = tokensFromCurve + tokensFromPool;
+        return {
+          mode: "migrated",
+          tokens: totalTokens,
+          supplyPct: totalTokens / TOTAL_SUPPLY,
+          curveProgress: 1,
+          pricePerTokenSol: newPoolSol / newPoolTokens,
+          curveComplete: true,
+        };
+      }
+
+      // ---------- formatting ----------
+      function fmtTokens(n) {
+        if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+        if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+        if (n >= 1e3) return (n / 1e3).toFixed(2) + "K";
+        return n.toFixed(0);
+      }
+      function fmtUsd(n) {
+        if (!isFinite(n)) return "$0";
+        if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+        if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
+        if (n >= 1e3) return "$" + Math.round(n).toLocaleString();
+        if (n >= 1) return "$" + n.toFixed(2);
+        if (n >= 0.01) return "$" + n.toFixed(4);
+        return "$" + n.toExponential(2);
+      }
+      function fmtPct(x, digits = 2) {
+        return (x * 100).toFixed(digits) + "%";
+      }
+
+      // ---------- DOM wiring ----------
+      const $ = (id) => document.getElementById(id);
+      const solIn = $("solIn");
+      const solRange = $("solRange");
+      const solPrice = $("solPrice");
+      const priceStatus = $("priceStatus");
+
+      let lastPythPrice = null;
+      let usingPyth = true;
+
+      function render() {
+        const sol = parseFloat(solIn.value) || 0;
+        const usd = parseFloat(solPrice.value) || 0;
+        const r = calculate(sol);
+
+        const mcSol = r.pricePerTokenSol * TOTAL_SUPPLY;
+        const mcUsd = mcSol * usd;
+        const costUsd = sol * usd;
+        const avgCost = r.tokens > 0 ? costUsd / r.tokens : 0;
+
+        $("solInUsd").textContent = "(" + fmtUsd(costUsd) + ")";
+        $("supplyPct").textContent = fmtPct(r.supplyPct);
+        $("mcUsd").textContent = fmtUsd(mcUsd);
+        $("tokens").textContent = fmtTokens(r.tokens) + " tokens";
+        $("progressPct").textContent = fmtPct(Math.min(r.curveProgress, 1));
+        $("progressBar").style.width = Math.min(r.curveProgress, 1) * 100 + "%";
+        $("pricePerToken").textContent = fmtUsd(r.pricePerTokenSol * usd);
+        $("avgCost").textContent = fmtUsd(avgCost);
+
+        const modeEl = $("mode");
+        modeEl.className = "pill " + r.mode;
+        modeEl.textContent = r.mode === "curve" ? "Bonding curve" : "Post-migration (estimate)";
+
+        if (chart) updateChartMarker(sol);
+      }
+
+      function syncFromInput() {
+        const v = parseFloat(solIn.value) || 0;
+        solRange.value = Math.min(Math.max(v, 0), 1000);
+        render();
+      }
+      function syncFromRange() {
+        solIn.value = solRange.value;
+        render();
+      }
+      solIn.addEventListener("input", syncFromInput);
+      solRange.addEventListener("input", syncFromRange);
+      solPrice.addEventListener("input", () => {
+        usingPyth = false;
+        priceStatus.className = "price-status";
+        priceStatus.textContent = "Using manual price.";
+        render();
+      });
+
+      // ---------- Pyth ----------
+      async function fetchSolPrice() {
+        priceStatus.className = "price-status";
+        priceStatus.textContent = "Fetching live SOL price from Pyth…";
+        try {
+          const url =
+            "https://hermes.pyth.network/v2/updates/price/latest?ids[]=" + PYTH_SOL_USD;
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const json = await res.json();
+          const p = json.parsed && json.parsed[0] && json.parsed[0].price;
+          if (!p) throw new Error("malformed response");
+          const price = Number(p.price) * Math.pow(10, Number(p.expo));
+          lastPythPrice = price;
+          if (usingPyth) {
+            solPrice.value = price.toFixed(2);
+          }
+          const ts = new Date(p.publish_time * 1000).toLocaleTimeString();
+          priceStatus.className = "price-status ok";
+          priceStatus.textContent =
+            "Pyth SOL/USD: $" + price.toFixed(2) + " (updated " + ts + ")";
+          render();
+        } catch (e) {
+          priceStatus.className = "price-status err";
+          priceStatus.textContent = "Pyth fetch failed: " + e.message + ". Enter price manually.";
+        }
+      }
+
+      $("refreshPrice").addEventListener("click", () => {
+        usingPyth = true;
+        fetchSolPrice();
+      });
+      $("usePyth").addEventListener("click", () => {
+        usingPyth = true;
+        if (lastPythPrice != null) {
+          solPrice.value = lastPythPrice.toFixed(2);
+          priceStatus.className = "price-status ok";
+          priceStatus.textContent = "Using last Pyth price: $" + lastPythPrice.toFixed(2);
+          render();
+        } else {
+          fetchSolPrice();
+        }
+      });
+
+      // ---------- chart (lazy) ----------
+      let chart = null;
+      let chartLoaded = false;
+      const chartCard = $("chartCard");
+      const toggleChartBtn = $("toggleChart");
+
+      function buildChartData() {
+        const labels = [];
+        const curveData = [];
+        const migratedData = [];
+        const maxSol = 1000;
+        const steps = 200;
+        for (let i = 0; i <= steps; i++) {
+          const s = (i / steps) * maxSol;
+          labels.push(s);
+          const r = calculate(s);
+          if (r.mode === "curve") {
+            curveData.push(r.tokens);
+            migratedData.push(null);
+          } else {
+            curveData.push(null);
+            migratedData.push(r.tokens);
+          }
+        }
+        // Ensure visual continuity at the boundary
+        for (let i = 1; i < labels.length; i++) {
+          if (curveData[i - 1] != null && migratedData[i] != null && migratedData[i - 1] == null) {
+            migratedData[i - 1] = curveData[i - 1];
+          }
+        }
+        return { labels, curveData, migratedData };
+      }
+
+      function loadChartLib() {
+        return new Promise((resolve, reject) => {
+          if (chartLoaded) return resolve();
+          const s = document.createElement("script");
+          s.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js";
+          s.onload = () => {
+            chartLoaded = true;
+            resolve();
+          };
+          s.onerror = () => reject(new Error("Failed to load Chart.js"));
+          document.head.appendChild(s);
+        });
+      }
+
+      // Vertical line plugin: draws a dashed marker at currentSol on the x axis.
+      const verticalMarkerPlugin = {
+        id: "verticalMarker",
+        afterDatasetsDraw(c) {
+          const x = c.$markerSol;
+          if (x == null) return;
+          const xScale = c.scales.x;
+          const yScale = c.scales.y;
+          if (!xScale || !yScale) return;
+          const px = xScale.getPixelForValue(x);
+          if (px < xScale.left || px > xScale.right) return;
+          const ctx = c.ctx;
+          ctx.save();
+          ctx.strokeStyle = "#e6e8ec";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 4]);
+          ctx.beginPath();
+          ctx.moveTo(px, yScale.top);
+          ctx.lineTo(px, yScale.bottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#e6e8ec";
+          ctx.font = "11px -apple-system, system-ui, sans-serif";
+          ctx.textAlign = px > (xScale.left + xScale.right) / 2 ? "right" : "left";
+          const label = x.toFixed(x < 10 ? 2 : 1) + " SOL";
+          ctx.fillText(label, px + (ctx.textAlign === "right" ? -6 : 6), yScale.top + 12);
+          ctx.restore();
+        },
+      };
+
+      async function ensureChart() {
+        await loadChartLib();
+        if (chart) return;
+        Chart.register(verticalMarkerPlugin);
+
+        const { labels, curveData, migratedData } = buildChartData();
+        const ctx = $("chart").getContext("2d");
+        chart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Bonding curve",
+                data: curveData,
+                borderColor: "#34d399",
+                backgroundColor: "rgba(52, 211, 153, 0.1)",
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0.15,
+                spanGaps: false,
+              },
+              {
+                label: "Post-migration (est.)",
+                data: migratedData,
+                borderColor: "#f59e0b",
+                borderDash: [6, 4],
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0.15,
+                spanGaps: false,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+              legend: { labels: { color: "#e6e8ec", boxWidth: 14 } },
+              tooltip: {
+                callbacks: {
+                  title: (items) => Number(items[0].label).toFixed(2) + " SOL",
+                  label: (item) =>
+                    item.dataset.label + ": " + fmtTokens(item.parsed.y) + " tokens",
+                },
+              },
+            },
+            scales: {
+              x: {
+                type: "linear",
+                title: { display: true, text: "Bundle SOL", color: "#8a93a3" },
+                ticks: { color: "#8a93a3", maxTicksLimit: 11 },
+                grid: { color: "#1a2028" },
+              },
+              y: {
+                title: { display: true, text: "Tokens received", color: "#8a93a3" },
+                ticks: {
+                  color: "#8a93a3",
+                  callback: (v) => fmtTokens(v),
+                },
+                grid: { color: "#1a2028" },
+              },
+            },
+          },
+        });
+        updateChartMarker(parseFloat(solIn.value) || 0);
+      }
+
+      function updateChartMarker(sol) {
+        if (!chart) return;
+        chart.$markerSol = sol;
+        chart.update("none");
+      }
+
+      toggleChartBtn.addEventListener("click", async () => {
+        const showing = chartCard.classList.toggle("show");
+        toggleChartBtn.textContent = showing ? "Hide chart" : "Show chart";
+        if (showing) {
+          toggleChartBtn.disabled = true;
+          try {
+            await ensureChart();
+          } catch (e) {
+            chartCard.classList.remove("show");
+            toggleChartBtn.textContent = "Show chart";
+            alert("Could not load chart library: " + e.message);
+          } finally {
+            toggleChartBtn.disabled = false;
+          }
+        }
+      });
+
+      // ---------- init ----------
+      render();
+      fetchSolPrice();
+    </script>
+  </body>
+</html>
